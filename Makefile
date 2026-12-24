@@ -22,5 +22,5 @@ check:
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(RUNTEST_CFLAGS) -DRUNTEST_TESTING -fsyntax-only $(SOURCE)
 	python3 -m compileall -q tests
 
-test: $(TEST_RUNTEST)
+test: $(RUNTEST) $(TEST_RUNTEST)
 	RUNTEST_UNDER_TEST="$(CURDIR)/$(TEST_RUNTEST)" python3 -m unittest discover -s tests -v

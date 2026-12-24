@@ -10,10 +10,59 @@
 set -eu
 
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-demo=${1:-/tmp/runtest-demo}
+demo=${1-/tmp/runtest-demo}
+marker=.runtest-demo
 
-rm -rf "$demo"
-mkdir -p "$demo"
+refuse() {
+  printf 'demo-setup: refusing to use %s: %s\n' "$demo" "$1" >&2
+  exit 1
+}
+
+while [ "$demo" != "/" ] && [ "${demo%/}" != "$demo" ]; do
+  demo=${demo%/}
+done
+
+case "$demo" in
+  "" | "/" | "." | "..")
+    refuse "unsafe demo directory"
+    ;;
+  -*)
+    refuse "unsafe demo directory name"
+    ;;
+esac
+
+if [ -n "${HOME:-}" ]; then
+  home=${HOME}
+  while [ "$home" != "/" ] && [ "${home%/}" != "$home" ]; do
+    home=${home%/}
+  done
+  if [ -n "$home" ] && [ "$demo" = "$home" ]; then
+    refuse "refusing to replace the home directory"
+  fi
+fi
+
+if [ -e "$demo" ] || [ -L "$demo" ]; then
+  if [ -L "$demo" ] || [ ! -d "$demo" ]; then
+    refuse "existing path is not a directory"
+  fi
+  resolved=$(CDPATH= cd -- "$demo" && pwd -P)
+  if [ "$resolved" = "/" ] || [ "$resolved" = "." ] || [ "$resolved" = ".." ]; then
+    refuse "unsafe demo directory"
+  fi
+  if [ -n "${HOME:-}" ]; then
+    resolved_home=$(CDPATH= cd -- "$HOME" 2>/dev/null && pwd -P) || resolved_home=
+    if [ -n "$resolved_home" ] && [ "$resolved" = "$resolved_home" ]; then
+      refuse "refusing to replace the home directory"
+    fi
+  fi
+  if [ ! -f "$demo/$marker" ]; then
+    refuse "existing directory has no $marker marker"
+  fi
+  rm -rf -- "$demo"
+fi
+
+mkdir -p -- "$demo"
+: > "$demo/$marker"
 cp "$root/bin/runtest" "$demo/runtest"
 
 cat > "$demo/taskpolicy" <<'STANDIN'

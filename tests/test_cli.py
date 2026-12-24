@@ -82,6 +82,46 @@ class RunTestCommandTests(unittest.TestCase):
             },
         )
 
+    def test_status_ignores_directory_named_taskpolicy_on_path(self) -> None:
+        with tempfile.TemporaryDirectory() as home_directory:
+            fake_path = Path(home_directory) / "fake-path"
+            (fake_path / "taskpolicy").mkdir(parents=True)
+            environment = isolated_environment(home_directory)
+            environment["PATH"] = str(fake_path)
+
+            result = subprocess.run(
+                [RUNTEST, "status", "--json"],
+                env=environment,
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(json.loads(result.stdout)["auto"]["available"])
+
+    def test_status_uses_posix_default_path_when_path_is_unset(self) -> None:
+        default_path = os.confstr("CS_PATH") or "/usr/bin:/bin:/usr/sbin:/sbin"
+        expected = any(
+            os.path.isfile(Path(directory or ".") / "taskpolicy")
+            and os.access(Path(directory or ".") / "taskpolicy", os.X_OK)
+            for directory in default_path.split(":")
+        )
+        with tempfile.TemporaryDirectory() as home_directory:
+            environment = isolated_environment(home_directory)
+            environment.pop("PATH")
+
+            result = subprocess.run(
+                [RUNTEST, "status", "--json"],
+                env=environment,
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["auto"]["available"], expected)
+
     def test_missing_home_uses_safe_local_default(self) -> None:
         with tempfile.TemporaryDirectory() as account_home:
             environment = isolated_environment(account_home)
