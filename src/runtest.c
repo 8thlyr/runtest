@@ -222,8 +222,14 @@ static int write_mode_state(Mode mode) {
 
 static bool executable_is_on_path(const char *name) {
   const char *path = getenv("PATH");
+  char default_path[1024];
   if (path == NULL) {
-    return false;
+    size_t length = confstr(_CS_PATH, default_path, sizeof(default_path));
+    if (length == 0 || length > sizeof(default_path)) {
+      path = "/usr/bin:/bin:/usr/sbin:/sbin";
+    } else {
+      path = default_path;
+    }
   }
 
   size_t name_length = strlen(name);
@@ -246,7 +252,10 @@ static bool executable_is_on_path(const char *name) {
                directory, name);
     }
 
-    bool is_executable = access(candidate, X_OK) == 0;
+    struct stat status;
+    bool is_executable = stat(candidate, &status) == 0 &&
+                         S_ISREG(status.st_mode) &&
+                         access(candidate, X_OK) == 0;
     free(candidate);
     if (is_executable) {
       return true;
