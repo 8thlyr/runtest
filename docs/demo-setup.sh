@@ -18,16 +18,25 @@ refuse() {
   exit 1
 }
 
+while [ "$demo" != "/" ] && [ "${demo%/}" != "$demo" ]; do
+  demo=${demo%/}
+done
+
 case "$demo" in
   "" | "/" | "." | "..")
     refuse "unsafe demo directory"
     ;;
+  -*)
+    refuse "unsafe demo directory name"
+    ;;
 esac
 
 if [ -n "${HOME:-}" ]; then
-  home=${HOME%/}
-  target=${demo%/}
-  if [ -n "$home" ] && [ "$target" = "$home" ]; then
+  home=${HOME}
+  while [ "$home" != "/" ] && [ "${home%/}" != "$home" ]; do
+    home=${home%/}
+  done
+  if [ -n "$home" ] && [ "$demo" = "$home" ]; then
     refuse "refusing to replace the home directory"
   fi
 fi
@@ -49,10 +58,10 @@ if [ -e "$demo" ] || [ -L "$demo" ]; then
   if [ ! -f "$demo/$marker" ]; then
     refuse "existing directory has no $marker marker"
   fi
-  rm -rf "$demo"
+  rm -rf -- "$demo"
 fi
 
-mkdir -p "$demo"
+mkdir -p -- "$demo"
 : > "$demo/$marker"
 cp "$root/bin/runtest" "$demo/runtest"
 

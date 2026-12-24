@@ -104,6 +104,25 @@ class DemoSetupGuardTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertTrue(sentinel.exists())
 
+    def test_refuses_symlink_target_with_trailing_slash(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            home = base / "home"
+            home.mkdir()
+            real = base / "real"
+            real.mkdir()
+            sentinel = real / "keep.txt"
+            sentinel.write_text("keep\n")
+            link = base / "demo"
+            link.symlink_to(real, target_is_directory=True)
+
+            result = run_setup(str(link) + "/", cwd=base, home=home)
+
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("not a directory", result.stderr)
+            self.assertTrue(sentinel.exists())
+            self.assertEqual(sentinel.read_text(), "keep\n")
+
 
 if __name__ == "__main__":
     unittest.main()
